@@ -4,6 +4,7 @@
 local Config = require("../../../src/shared/Reel/Config")
 local Fishing = require("../../../src/shared/Reel/Fishing")
 local Monsters = require("../../../src/shared/Config/Monsters")
+local Net = require("../../../src/shared/Reel/Net")
 
 local failures = 0
 local function check(name: string, ok: boolean)
@@ -137,6 +138,57 @@ check(
 	"rods: cheapest is free and reach grows",
 	Config.Rods[1].price == 0 and Config.Rods[2].reach > Config.Rods[1].reach
 )
+
+-- ReelNet: batched payloads that follow Roblox's remote rules
+local function fails(value: any): boolean
+	local _, why = Net.clean(value)
+	return why ~= nil
+end
+check("net: arrays and string dictionaries pass", not fails({ 1, 2, { a = "x", b = { true } } }))
+check("net: mixed keys are refused", fails({ 1, 2, a = 3 }))
+check("net: number keys with gaps are refused", fails({ [1] = 1, [3] = 3 }))
+check("net: NaN and infinity are refused", fails({ x = 0 / 0 }) and fails(math.huge))
+check("net: functions and metatables are refused", fails({ f = print }) and fails(setmetatable({}, {})))
+do
+	local queue = {}
+	Net.push(queue, "Toast", "hi")
+	Net.push(queue, "View", { money = 1 })
+	Net.push(queue, "Toast", "again")
+	Net.push(queue, "View", { money = 2 })
+	Net.push(queue, "AskView", nil)
+	check(
+		"net: View keeps only the newest, others stay in order",
+		#queue == 4 and queue[2][2].money == 2 and queue[3][2] == "again"
+	)
+	check("net: no payload becomes false, so pairs have no nil hole", queue[4][2] == false)
+	check("net: bad payload errors before sending", not pcall(Net.push, queue, "Toast", { 1, a = 1 }))
+end
+do
+	local read = Net.readClientBatch({
+		{ "Act", 0.4 },
+		{ "Sell", "all" },
+		{ "AskView", false },
+		{ "Act", "fast" }, -- wrong type
+		{ "Teleport", 1 }, -- unknown
+		{ "Sell", string.rep("x", 200) }, -- too long
+		{ "Act", 0 / 0 }, -- NaN
+		"junk",
+	}, 100)
+	check("net: server keeps only known, well-typed messages", #read == 3 and read[2][2] == "all")
+	local many = {}
+	for i = 1, 50 do
+		many[i] = { "Act", i }
+	end
+	check("net: batch capped at MaxEntries", #Net.readClientBatch(many, 100) == Net.MaxEntries)
+	check("net: batch capped by the per-second budget", #Net.readClientBatch(many, 3) == 3)
+	check("net: non-table batch reads as nothing", #Net.readClientBatch("x", 10) == 0)
+	local budget = { second = 0, used = 0 }
+	budget.used = Net.MaxPerSecond
+	check(
+		"net: budget refills each second",
+		Net.allowance(budget, 0.5) == 0 and Net.allowance(budget, 1.2) == Net.MaxPerSecond
+	)
+end
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)

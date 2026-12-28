@@ -37,3 +37,11 @@ It reuses the same monsters, sizes, variants, struggle rules and monster models 
 All numbers are in `src/shared/Reel/Config.luau`: rings and depths, rods, bite and hook
 timing, Moon Tide length and boost, variant chances, jar slots. The rules are in
 `src/shared/Reel/Fishing.luau`; their tests run with `luau places/reel/tests/run.luau`.
+
+## Networking
+
+Every server/client message goes through one RemoteEvent, `ReplicatedStorage.ReelNet`, as
+at most one batch per frame in each direction (`src/shared/Reel/Net.luau`). Payloads are
+checked against Roblox's remote rules before sending (array or string-keyed dictionary,
+no nil holes, no NaN, functions or metatables), and the server only accepts known messages
+with the right type, at most 16 per batch and 40 per second per player.

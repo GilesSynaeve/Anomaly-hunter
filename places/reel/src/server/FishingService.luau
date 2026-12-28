@@ -20,6 +20,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Monsters = require(ReplicatedStorage.Shared.Config.Monsters)
 local Struggles = require(ReplicatedStorage.Shared.Config.Struggles)
 local Data = require(script.Parent.Data)
+local Net = require(script.Parent.Net)
 local MonsterModel = require(script.Parent.MonsterModel)
 
 local FishingService = {}
@@ -37,19 +38,17 @@ type State = {
 }
 
 local states: { [Player]: State } = {}
-local remotes: Folder
 local random = Random.new()
 
 local function send(player: Player, payload: { [string]: any })
-	(remotes:FindFirstChild("State") :: RemoteEvent):FireClient(player, payload)
+	Net.send(player, "State", payload)
 end
 
 local function toast(player: Player?, text: string)
-	local event = remotes:FindFirstChild("Toast") :: RemoteEvent
 	if player then
-		event:FireClient(player, text)
+		Net.send(player, "Toast", text)
 	else
-		event:FireAllClients(text)
+		Net.sendAll("Toast", text)
 	end
 end
 
@@ -189,7 +188,7 @@ local function onCast(player: Player, target: unknown)
 	state.phase = "Waiting"
 	state.at = os.clock() + Fishing.biteDelay(rod.speed, random:NextNumber())
 	local ring = Config.Rings[Fishing.ringIndex(Fishing.depth(x, z))]
-	send(player, { phase = "Waiting", bobber = state.bobber, ring = ring and ring.name })
+	send(player, { phase = "Waiting", ring = ring and ring.name })
 end
 
 local function rollCatch(player: Player, state: State)
@@ -379,21 +378,9 @@ local function tick()
 	end
 end
 
-local function remote(name: string, class: string): Instance
-	local r = Instance.new(class)
-	r.Name = name
-	r.Parent = remotes
-	return r
-end
-
-function FishingService.start(folder: Folder)
-	remotes = folder
-	local cast = remote("Cast", "RemoteEvent") :: RemoteEvent
-	local act = remote("Act", "RemoteEvent") :: RemoteEvent
-	remote("State", "RemoteEvent")
-	remote("Toast", "RemoteEvent")
-	cast.OnServerEvent:Connect(onCast)
-	act.OnServerEvent:Connect(onAct)
+function FishingService.start()
+	Net.on("Cast", onCast)
+	Net.on("Act", onAct)
 
 	local function added(player: Player)
 		states[player] = { phase = "Idle", at = 0, index = 0, centre = 0.5, misses = 0 }

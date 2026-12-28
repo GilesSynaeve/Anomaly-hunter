@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Reel.Config)
 local Fishing = require(ReplicatedStorage.Shared.Reel.Fishing)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Net = require(script.Parent.Net)
 
 local Hud = {}
 
@@ -160,7 +161,7 @@ local function row(list: ScrollingFrame, order: number): Frame
 	return r
 end
 
-function Hud.start(remotes: Folder)
+function Hud.start()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "ReelHud"
 	gui.ResetOnSpawn = false
@@ -220,9 +221,6 @@ function Hud.start(remotes: Folder)
 	local jarsFrame, jarsList = window("Jars")
 	local rodsFrame, rodsList = window("Rods")
 
-	local sell = remotes:WaitForChild("Sell") :: RemoteEvent
-	local buy = remotes:WaitForChild("BuyRod") :: RemoteEvent
-
 	local function drawJars()
 		clear(jarsList)
 		local total = 0
@@ -234,7 +232,7 @@ function Hud.start(remotes: Folder)
 		local sellAll =
 			Hud.button(all, `Sell all  {Format.money(total)}`, Hud.Colors.green, UDim2.new(1, 0, 1, -8))
 		sellAll.Activated:Connect(function()
-			sell:FireServer("all")
+			Net.send("Sell", "all")
 		end)
 		for index, jar in view.jars do
 			local r = row(jarsList, #view.jars - index + 1) -- newest first
@@ -256,7 +254,7 @@ function Hud.start(remotes: Folder)
 			local b = Hud.button(r, Format.money(jar.value), Hud.Colors.orange, UDim2.fromOffset(106, 42))
 			b.Position = UDim2.new(1, -114, 0, 8)
 			b.Activated:Connect(function()
-				sell:FireServer(jar.uid)
+				Net.send("Sell", jar.uid)
 			end)
 		end
 	end
@@ -287,7 +285,7 @@ function Hud.start(remotes: Folder)
 			b.Active = view.rod ~= rod.id
 			b.Activated:Connect(function()
 				if view.rod ~= rod.id then
-					buy:FireServer(rod.id)
+					Net.send("BuyRod", rod.id)
 				end
 			end)
 		end
@@ -327,18 +325,16 @@ function Hud.start(remotes: Folder)
 		end
 	end)
 
-	local viewEvent = remotes:WaitForChild("View") :: RemoteEvent
-	viewEvent.OnClientEvent:Connect(function(newView)
+	Net.on("View", function(newView)
 		view = newView
 		for _, refresh in refreshers do
 			refresh()
 		end
 	end)
-	local toastEvent = remotes:WaitForChild("Toast") :: RemoteEvent
-	toastEvent.OnClientEvent:Connect(function(text)
+	Net.on("Toast", function(text)
 		Hud.toast(text)
-	end);
-	(remotes:WaitForChild("AskView") :: RemoteEvent):FireServer()
+	end)
+	Net.send("AskView", nil)
 end
 
 return Hud

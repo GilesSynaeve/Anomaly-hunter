@@ -16,6 +16,7 @@ local Config = require(ReplicatedStorage.Shared.Reel.Config)
 local Fishing = require(ReplicatedStorage.Shared.Reel.Fishing)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Hud = require(script.Parent.Hud)
+local Net = require(script.Parent.Net)
 
 local Fisher = {}
 
@@ -51,11 +52,8 @@ local function aimPoint(screen: Vector2?): Vector3?
 	return ray.Origin + ray.Direction * t
 end
 
-function Fisher.start(remotes: Folder)
+function Fisher.start()
 	local gui = Hud.gui()
-	local cast = remotes:WaitForChild("Cast") :: RemoteEvent
-	local act = remotes:WaitForChild("Act") :: RemoteEvent
-	local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 
 	-- Status line above the hotbar.
 	local status = Hud.label(gui, "", 30, Hud.Colors.text, true)
@@ -129,7 +127,7 @@ function Fisher.start(remotes: Folder)
 			local point = aimPoint(screen)
 			if point then
 				phase = "Casting"
-				cast:FireServer(point)
+				Net.send("Cast", point)
 				task.delay(1, function()
 					if phase == "Casting" then
 						phase = "Idle" -- server said no (a toast explains why)
@@ -137,10 +135,10 @@ function Fisher.start(remotes: Folder)
 				end)
 			end
 		elseif phase == "Struggle" and struggle then
-			act:FireServer(os.clock() - struggle.start)
+			Net.send("Act", os.clock() - struggle.start)
 			struggle = nil -- one tap per struggle; the server answers Hit or Slip
 		elseif phase == "Waiting" or phase == "Bite" then
-			act:FireServer(0)
+			Net.send("Act", 0)
 		end
 	end
 
@@ -165,7 +163,7 @@ function Fisher.start(remotes: Folder)
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.F)
 
-	stateEvent.OnClientEvent:Connect(function(s: { [string]: any })
+	Net.on("State", function(s: { [string]: any })
 		bang.Visible = false
 		if s.phase == "Idle" then
 			phase = "Idle"

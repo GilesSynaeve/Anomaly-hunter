@@ -6,19 +6,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fishing = require(ReplicatedStorage.Shared.Reel.Fishing)
 local Data = require(script.Parent.Data)
+local Net = require(script.Parent.Net)
 
 local ShopService = {}
 
-local remotes: Folder
-
 local function toast(player: Player, text: string)
-	(remotes:FindFirstChild("Toast") :: RemoteEvent):FireClient(player, text)
+	Net.send(player, "Toast", text)
 end
 
+-- A full view each time something changes; several changes in one frame send one view.
 local function push(player: Player)
 	local view = Data.view(player)
 	if view then
-		(remotes:FindFirstChild("View") :: RemoteEvent):FireClient(player, view)
+		Net.send(player, "View", view)
 	end
 end
 
@@ -66,21 +66,10 @@ local function buyRod(player: Player, rodId: unknown)
 	toast(player, `{rod.name}! You can cast {rod.reach} studs now.`)
 end
 
-function ShopService.start(folder: Folder)
-	remotes = folder
-	local function remote(name: string, class: string): Instance
-		local r = Instance.new(class)
-		r.Name = name
-		r.Parent = remotes
-		return r
-	end
-	remote("View", "RemoteEvent")
-	local sellEvent = remote("Sell", "RemoteEvent") :: RemoteEvent
-	local buyEvent = remote("BuyRod", "RemoteEvent") :: RemoteEvent
-	local askView = remote("AskView", "RemoteEvent") :: RemoteEvent
-	sellEvent.OnServerEvent:Connect(sell)
-	buyEvent.OnServerEvent:Connect(buyRod)
-	askView.OnServerEvent:Connect(push)
+function ShopService.start()
+	Net.on("Sell", sell)
+	Net.on("BuyRod", buyRod)
+	Net.on("AskView", push)
 	Data.changed:Connect(push)
 end
 
