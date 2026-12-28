@@ -1,0 +1,33 @@
+{
+  "name": "reel-a-monster",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "../../src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server",
+        "MonsterModel": { "$path": "../../src/server/MonsterModel.luau" },
+        "Perf": { "$path": "../../src/server/Perf.luau" },
+        "Vendor": { "$path": "../../src/server/Vendor" }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      },
+      "$properties": { "CharacterWalkSpeed": 20 }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 0,
+        "Brightness": 1.2,
+        "Ambient": [0.35, 0.3, 0.5],
+        "OutdoorAmbient": [0.4, 0.35, 0.55],
+        "FogColor": [0.12, 0.1, 0.22],
+        "FogEnd": 600
+      }
+    }
+  }
+}
